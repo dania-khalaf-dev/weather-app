@@ -44,31 +44,130 @@
         </div>
     </div>
  </div>
-
+<p class="attribution">
+    Weather data by
+    <a href="https://open-meteo.com/" target="_blank">
+        Open-Meteo
+    </a>
+</p>
 <script>
+
 const searchBox = document.querySelector(".search input");
 const searchBtn = document.querySelector(".search button");
+const weatherIcon = document.querySelector(".weather-icon");
 
 async function checkWeather(city) {
-    if (!city.trim()) {
-        document.querySelector(".error").style.display = "block";
-        document.querySelector(".error p").textContent =
-            "Please enter a city name.";
+    city = city.trim();
 
-        document.querySelector(".weather").style.display = "none";
+    const errorBox = document.querySelector(".error");
+    const errorText = document.querySelector(".error p");
+    const weatherBox = document.querySelector(".weather");
+
+    if (!city) {
+        errorText.textContent = "Please enter a city name.";
+        errorBox.style.display = "block";
+        weatherBox.style.display = "none";
         return;
     }
 
-    document.querySelector(".error").style.display = "block";
-    document.querySelector(".error p").textContent =
-        "Weather service is temporarily unavailable.";
+    searchBtn.disabled = true;
+    errorBox.style.display = "none";
 
-    document.querySelector(".weather").style.display = "none";
+    try {
+       
+        const geoUrl =
+            `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`;
+
+        const geoResponse = await fetch(geoUrl);
+
+        if (!geoResponse.ok) {
+            throw new Error("Could not search for the city.");
+        }
+
+        const geoData = await geoResponse.json();
+
+        if (!geoData.results || geoData.results.length === 0) {
+            throw new Error("Invalid city name.");
+        }
+
+        const location = geoData.results[0];
+
+   
+        const weatherUrl =
+            `https://api.open-meteo.com/v1/forecast?latitude=${location.latitude}&longitude=${location.longitude}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=auto`;
+
+        const weatherResponse = await fetch(weatherUrl);
+
+        if (!weatherResponse.ok) {
+            throw new Error("Could not get weather data.");
+        }
+
+        const data = await weatherResponse.json();
+        const current = data.current;
+
+        
+        document.querySelector(".city").textContent =
+            `${location.name}, ${location.country}`;
+
+        document.querySelector(".temp").textContent =
+            Math.round(current.temperature_2m) + "°c";
+
+        document.querySelector(".humidity").textContent =
+            current.relative_humidity_2m + "%";
+
+        document.querySelector(".wind").textContent =
+            current.wind_speed_10m + " km/h";
+
+        // 4. Select weather icon
+        const code = current.weather_code;
+
+        if (code === 0 || code === 1) {
+            weatherIcon.src = "images/clear.png";
+        }
+        else if (code === 2 || code === 3) {
+            weatherIcon.src = "images/clouds.png";
+        }
+        else if (code === 45 || code === 48) {
+            weatherIcon.src = "images/mist.png";
+        }
+        else if ([51, 53, 55, 56, 57].includes(code)) {
+            weatherIcon.src = "images/drizzle.png";
+        }
+        else if ([71, 73, 75, 77, 85, 86].includes(code)) {
+            weatherIcon.src = "images/snow.png";
+        }
+        else if ([61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99].includes(code)) {
+            weatherIcon.src = "images/raining.png";
+        }
+        else {
+            weatherIcon.src = "images/clouds.png";
+        }
+
+        weatherBox.style.display = "block";
+        errorBox.style.display = "none";
+
+    } catch (error) {
+        errorText.textContent = error.message ||
+            "Something went wrong. Please try again.";
+
+        errorBox.style.display = "block";
+        weatherBox.style.display = "none";
+
+    } finally {
+        searchBtn.disabled = false;
+    }
 }
 
 searchBtn.addEventListener("click", () => {
     checkWeather(searchBox.value);
 });
+
+searchBox.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+        checkWeather(searchBox.value);
+    }
+});
+
 </script>
 </body>
 </html>
